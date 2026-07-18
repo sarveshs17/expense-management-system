@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications - Finance Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <div class="navbar">
+        <div class="navbar-title">💰 Finance Manager</div>
+        <div class="navbar-buttons">
+            <a href="/dashboard" class="nav-btn">📊 Dashboard</a>
+            <a href="/expenses" class="nav-btn">💸 Expenses</a>
+            <a href="/income" class="nav-btn">💰 Income</a>
+            <a href="/analytics" class="nav-btn">📈 Analytics</a>
+            <a href="/notifications" class="nav-btn active">🔔 Notifications</a>
+            <a href="/goals" class="nav-btn">🎯 Goals</a>
+            <a href="/challenges" class="nav-btn">🎪 Challenges</a>
+            <a href="/groups" class="nav-btn">👥 Groups</a>
+            <a href="/security" class="nav-btn">🔒 Security</a>
+            <button onclick="handleLogout()" class="nav-btn">🚪 Logout</button>
+        </div>
+    </div>
+     
+    <!-- Main Content -->
+    <div class="container">
+        <h1>🔔 Smart Notifications & Insights</h1>
+        <p class="text-muted">Your intelligent financial assistant keeping you on track</p>
+        
+        <!-- Memory Notifications -->
+        <div class="card mt-3">
+            <div class="card-title">💭 Financial Memory</div>
+            <p class="text-muted text-sm mb-2">Based on your spending patterns and history</p>
+            <div id="memory-notifications" style="display: flex; flex-direction: column; gap: 12px;">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+        
+        <!-- Behavioral Nudges -->
+        <div class="card mt-3">
+            <div class="card-title">🧠 Smart Nudges</div>
+            <p class="text-muted text-sm mb-2">Behavioral insights to help you manage money better</p>
+            <div id="nudges-notifications" style="display: flex; flex-direction: column; gap: 12px;">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+        
+        <!-- Missing Entries -->
+        <div class="card mt-3">
+            <div class="card-title">📝 Logging Reminders</div>
+            <p class="text-muted text-sm mb-2">Alerts when you might be missing entries based on your patterns</p>
+            <div id="missing-notifications" style="display: flex; flex-direction: column; gap: 12px;">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+        
+        <!-- Settings -->
+        <div class="card mt-3">
+            <div class="card-title">⚙️ Notification Settings</div>
+            
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" checked>
+                    Enable memory-based notifications
+                </label>
+            </div>
+            
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" checked>
+                    Enable behavioral nudges
+                </label>
+            </div>
+            
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" checked>
+                    Enable logging reminders
+                </label>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAllNotifications();
+        });
+        
+        async function loadAllNotifications() {
+            try {
+                // Load memory notifications
+                const memory = await API.get('/api/notifications/memory');
+                const memoryContainer = document.getElementById('memory-notifications');
+                if (memory.notifications.length > 0) {
+                    memoryContainer.innerHTML = memory.notifications
+                        .map(n => `
+                            <div class="notification ${n.priority || 'low'}">
+                                <div class="notification-icon">${n.icon || '💭'}</div>
+                                <div class="notification-content">
+                                    <div class="notification-title">${n.title}</div>
+                                    <div class="notification-message">${n.message}</div>
+                                </div>
+                            </div>
+                        `)
+                        .join('');
+                } else {
+                    memoryContainer.innerHTML = '<p class="text-center text-muted">No memory notifications</p>';
+                }
+                
+                // Load nudges
+                const nudges = await API.get('/api/notifications/nudges');
+                const nudgesContainer = document.getElementById('nudges-notifications');
+                if (nudges.nudges.length > 0) {
+                    nudgesContainer.innerHTML = nudges.nudges
+                        .map(n => `
+                            <div class="notification ${n.priority || 'low'}">
+                                <div class="notification-icon">${n.icon || '🧠'}</div>
+                                <div class="notification-content">
+                                    <div class="notification-title">${n.title || n.message}</div>
+                                    <div class="notification-message">${n.message || n.title}</div>
+                                    ${n.category ? `<small>Category: ${n.category}</small>` : ''}
+                                </div>
+                            </div>
+                        `)
+                        .join('');
+                } else {
+                    nudgesContainer.innerHTML = '<p class="text-center text-muted">No nudges at this time</p>';
+                }
+                
+                // Load missing entries
+                const missing = await API.get('/api/notifications/missing');
+                const missingContainer = document.getElementById('missing-notifications');
+                if (missing.missing.length > 0) {
+                    missingContainer.innerHTML = missing.missing
+                        .map(n => `
+                            <div class="notification low">
+                                <div class="notification-icon">${n.icon || '📝'}</div>
+                                <div class="notification-content">
+                                    <div class="notification-title">${n.message}</div>
+                                    ${n.suggestion ? `<div class="notification-message">${n.suggestion}</div>` : ''}
+                                </div>
+                            </div>
+                        `)
+                        .join('');
+                } else {
+                    missingContainer.innerHTML = '<p class="text-center text-muted">No missing entry alerts</p>';
+                }
+            } catch (e) {
+                console.error('Error loading notifications:', e);
+            }
+        }
+    </script>
+</body>
+</html>

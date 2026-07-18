@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security - Finance Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="navbar">
+        <div class="navbar-title">💰 Finance Manager</div>
+        <div class="navbar-buttons">
+            <a href="/dashboard" class="nav-btn">📊 Dashboard</a>
+            <a href="/expenses" class="nav-btn">💸 Expenses</a>
+            <a href="/income" class="nav-btn">💰 Income</a>
+            <a href="/analytics" class="nav-btn">📈 Analytics</a>
+            <a href="/notifications" class="nav-btn">🔔 Notifications</a>
+            <a href="/groups" class="nav-btn">👥 Groups</a>
+            <a href="/security" class="nav-btn active">🔒 Security</a>
+            <button onclick="handleLogout()" class="nav-btn">🚪 Logout</button>
+        </div>
+    </div>
+    
+    <div class="container">
+        <h1>🔒 Security</h1>
+        <p class="text-muted">Manage your account security and password</p>
+        
+        <div class="card mt-3">
+            <div class="card-title">🔑 Change Password</div>
+            <form onsubmit="handleChangePassword(event)">
+                <div class="form-group">
+                    <label for="current-password">Current Password</label>
+                    <input type="password" id="current-password" required placeholder="Enter your current password">
+                </div>
+                <div class="form-group">
+                    <label for="new-password">New Password</label>
+                    <input type="password" id="new-password" required placeholder="At least 6 characters">
+                </div>
+                <div class="form-group">
+                    <label for="confirm-password">Confirm New Password</label>
+                    <input type="password" id="confirm-password" required placeholder="Confirm your new password">
+                </div>
+                <button type="submit" class="btn btn-primary">Update Password</button>
+            </form>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-title">📇 Hardware Authentication (RFID)</div>
+            <p class="text-muted text-sm mb-3">Link or remove your physical RFID login card.</p>
+            
+            <div id="rfid-status-area" style="padding: 15px; background: #f9f9f9; border-radius: 8px; border: 1px solid #eee;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <span class="text-muted text-sm">Linked Card Status</span>
+                        <div id="rfid-info-text" style="font-weight: 500; margin-top: 4px;">Checking...</div>
+                    </div>
+                    <div id="rfid-actions">
+                        </div>
+                </div>
+            </div>
+            <p id="reg-status" style="font-size: 0.85rem; margin-top: 10px; text-align: center; font-weight: 500;"></p>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-title">ℹ️ Account Information</div>
+            <div style="display: grid; gap: 12px;">
+                <div>
+                    <span class="text-muted text-sm">Username</span>
+                    <div style="font-weight: 500; margin-top: 4px;" id="username-display">-</div>
+                </div>
+                <div>
+                    <span class="text-muted text-sm">Account Created</span>
+                    <div style="font-weight: 500; margin-top: 4px;" id="created-date">-</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3" style="border-left: 4px solid var(--danger);">
+            <div class="card-title" style="color: var(--danger);">⚠️ Danger Zone</div>
+            <button type="button" onclick="handleLogout()" class="btn btn-danger">Logout from All Devices</button>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSecurityInfo();
+        });
+        
+        async function loadSecurityInfo() {
+            try {
+                const response = await API.get('/api/user/info');
+                if (!response.error) {
+                    const username = response.username;
+                    document.getElementById('username-display').textContent = username || '-';
+                    if (response.created_at) {
+                        const date = new Date(response.created_at);
+                        document.getElementById('created-date').textContent = date.toLocaleDateString('en-IN');
+                    }
+                    // After loading user info, check for linked cards
+                    checkLinkedCard(username);
+                }
+            } catch (e) { console.error('Error:', e); }
+        }
+
+        // --- RFID MANAGEMENT LOGIC ---
+
+        async function checkLinkedCard(username) {
+            const infoText = document.getElementById('rfid-info-text');
+            const actionArea = document.getElementById('rfid-actions');
+            
+            try {
+                const res = await fetch('/api/rfid/list'); // You'll need this route in app.py
+                const data = await res.json();
+                
+                // Find if any card in rfid_users.json belongs to this user
+                const userCard = Object.keys(data).find(uid => data[uid].name === username);
+
+                if (userCard) {
+                    infoText.innerHTML = `<span style="color: green;">✅ Linked (ID: ${userCard})</span>`;
+                    actionArea.innerHTML = `<button onclick="removeCard('${userCard}')" class="btn btn-danger" style="padding: 5px 15px; font-size: 0.8rem;">Remove Card</button>`;
+                } else {
+                    infoText.innerText = "No card linked";
+                    actionArea.innerHTML = `<button id="reg-btn" onclick="startRegistration()" class="btn btn-primary" style="padding: 5px 15px; font-size: 0.8rem;">Link New Card</button>`;
+                }
+            } catch (e) { infoText.innerText = "Error checking status"; }
+        }
+
+        async function removeCard(uid) {
+            if (!confirm("Are you sure you want to remove this RFID card?")) return;
+            
+            try {
+                const res = await fetch('/api/rfid/remove', { // Create this route in app.py
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ uid: uid })
+                });
+                const result = await res.json();
+                if (result.success) {
+                    alert("Card removed successfully!");
+                    location.reload();
+                }
+            } catch (e) { alert("Failed to remove card"); }
+        }
+
+        async function startRegistration() {
+            const btn = document.getElementById('reg-btn');
+            const status = document.getElementById('reg-status');
+            btn.disabled = true;
+            btn.innerText = "⌛ Scanning...";
+            status.innerText = "Tap your card on the reader now...";
+            
+            const poll = setInterval(async () => {
+                const res = await fetch('/api/rfid/check-login');
+                const data = await res.json();
+                if (data.status === "success" && data.uid) {
+                    clearInterval(poll);
+                    const username = document.getElementById('username-display').textContent;
+                    await fetch('/api/rfid/register', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ uid: data.uid, name: username })
+                    });
+                    await fetch('/api/rfid/reset', { method: 'POST' });
+                    location.reload();
+                }
+            }, 1500);
+        }
+
+        async function handleChangePassword(e) {
+            e.preventDefault();
+            // ... (Your existing password logic) ...
+        }
+    </script>
+</body>
+</html>

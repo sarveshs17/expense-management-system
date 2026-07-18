@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expenses - Finance Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <div class="navbar">
+        <div class="navbar-title">💰 Finance Manager</div>
+        <div class="navbar-buttons">
+            <a href="/dashboard" class="nav-btn">📊 Dashboard</a>
+            <a href="/expenses" class="nav-btn active">💸 Expenses</a>
+            <a href="/income" class="nav-btn">💰 Income</a>
+            <a href="/analytics" class="nav-btn">📈 Analytics</a>
+            <a href="/notifications" class="nav-btn">🔔 Notifications</a>
+            <a href="/goals" class="nav-btn">🎯 Goals</a>
+            <a href="/challenges" class="nav-btn">🎪 Challenges</a>
+            <a href="/groups" class="nav-btn">👥 Groups</a>
+            <a href="/security" class="nav-btn">🔒 Security</a>
+            <button onclick="handleLogout()" class="nav-btn">🚪 Logout</button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="container">
+        <div class="card">
+            <div class="card-title">💸 Manage Expenses</div>
+            
+            <form onsubmit="addExpense(event)">
+                <div class="form-group">
+                    <label for="expense-amount">Amount (₹)</label>
+                    <input type="number" id="expense-amount" step="0.01" required placeholder="Enter amount">
+                </div>
+                
+                <div class="form-group">
+                    <label for="expense-category">Category</label>
+                    <select id="expense-category" required onchange="handleCategoryChange()">
+                        <option value="">Select a category</option>
+                        <option value="Food">Food</option>
+                        <option value="Outing">Outing</option>
+                        <option value="Shopping">Shopping</option>
+                        <option value="Gaming">Gaming</option>
+                        <option value="Miscellaneous">Miscellaneous</option>
+                        <option value="Education">Education</option>
+                        <option value="Savings">Savings</option>
+                        <option value="Donations">Donations</option>
+                        <option value="Other">Other</option>
+                        <option value="___GOAL_CONTRIBUTION___">💎 Contribute to Goal</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" id="goal-dropdown-container" style="display: none;">
+                    <label for="expense-goal">Select Goal</label>
+                    <select id="expense-goal">
+                        <option value="">Loading goals...</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="expense-group">Group (Optional)</label>
+                    <select id="expense-group">
+                        <option value="">Personal Expense</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="expense-date">Date</label>
+                    <input type="date" id="expense-date" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="expense-note">Note (Optional)</label>
+                    <input type="text" id="expense-note" placeholder="Add a description">
+                </div>
+                
+                <button type="submit" class="btn btn-success btn-block">+ Add Expense</button>
+            </form>
+        </div>
+        
+        <!-- List of Expenses -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <div class="card-title">All Expenses</div>
+                <button onclick="loadExpenses()" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+            
+            <div id="expenses-list">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        // Set today's date by default
+        document.getElementById('expense-date').valueAsDate = new Date();
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadExpenses();
+            loadGroupsForFormDropdowns('expense');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - Finance Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <div class="navbar">
+        <div class="navbar-title">💰 Finance Manager</div>
+        <div class="navbar-buttons">
+            <a href="/dashboard" class="nav-btn">📊 Dashboard</a>
+            <a href="/expenses" class="nav-btn">💸 Expenses</a>
+            <a href="/income" class="nav-btn">💰 Income</a>
+            <a href="/analytics" class="nav-btn active">📈 Analytics</a>
+            <a href="/notifications" class="nav-btn">🔔 Notifications</a>
+            <a href="/goals" class="nav-btn">🎯 Goals</a>
+            <a href="/challenges" class="nav-btn">🎪 Challenges</a>
+            <a href="/groups" class="nav-btn">👥 Groups</a>
+            <a href="/security" class="nav-btn">🔒 Security</a>
+            <button onclick="handleLogout()" class="nav-btn">🚪 Logout</button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="container">
+        <h1>📈 Financial Analytics</h1>
+        <p class="text-muted">Visualize your spending patterns and trends</p>
+        
+        <!-- Yearly Projection -->
+        <div class="card mt-3">
+            <div class="card-title">📊 Yearly Projection</div>
+            <div id="yearly-projection" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div class="stat-card">
+                    <div class="stat-label">Projected Yearly Expense</div>
+                    <div class="stat-value text-danger" id="yearly-expense">--</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Projected Yearly Savings</div>
+                    <div class="stat-value text-success" id="yearly-savings">--</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Monthly Trend -->
+        <div class="card mt-3">
+            <div class="card-title">📊 Monthly Expense Trend</div>
+            <div id="monthly-chart" style="height: 250px;">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+        
+        <!-- Category Distribution -->
+        <div class="card mt-3">
+            <div class="card-title">📍 Expenses by Category</div>
+            <div id="category-chart">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+        
+        <!-- Month-to-Month Comparison -->
+        <div class="card mt-3">
+            <div class="card-title">⚖️ Month Comparison</div>
+            <div id="comparison-stats" class="grid">
+                <div class="stat-card">
+                    <div class="stat-label">Loading...</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Trends and Insights -->
+        <div class="card mt-3">
+            <div class="card-title">💡 Spending Insights</div>
+            <div id="insights" style="display: flex; flex-direction: column; gap: 12px;">
+                <div class="text-center text-muted">Loading insights...</div>
+            </div>
+        </div>
+        
+        <!-- Missed Savings Opportunities -->
+        <div class="card mt-3">
+            <div class="card-title">💰 Missed Savings Opportunities</div>
+            <div id="missed-savings" style="display: flex; flex-direction: column; gap: 12px;">
+                <div class="text-center text-muted">Loading...</div>
+            </div>
+        </div>
+        
+        <!-- Category Growth -->
+        <div class="card mt-3">
+            <div class="card-title">📈 Category Growth</div>
+            <div id="category-growth" style="display: flex; flex-direction: column; gap: 12px;">
+                <div class="text-center text-muted">Loading...</div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAnalytics();
+            generateInsights();
+            loadYearlyProjection();
+            loadMissedSavings();
+        });
+        
+        async function loadYearlyProjection() {
+            try {
+                const response = await API.get('/api/analytics/yearly_prediction');
+                document.getElementById('yearly-expense').textContent = '₹' + response.projected_yearly_expense.toFixed(2);
+                document.getElementById('yearly-savings').textContent = '₹' + response.projected_savings.toFixed(2);
+            } catch (e) {
+                console.error('Error loading yearly projection:', e);
+            }
+        }
+        
+        async function loadMissedSavings() {
+            try {
+                const response = await API.get('/api/insights/missed-savings');
+                const container = document.getElementById('missed-savings');
+                
+                if (response.opportunities && response.opportunities.length > 0) {
+                    container.innerHTML = response.opportunities
+                        .map(opp => `
+                            <div class="notifications" style="background: linear-gradient(135deg, #1a1a2e 0%, rgba(157, 78, 221, 0.04) 100%); border-left: 4px solid #f59e0b; padding: 12px; border-radius: 6px;">
+                                <strong style="color: #f1f1f1;">${opp.category}</strong><br>
+                                <small style="color: #b0b0c3;">${opp.message}</small>
+                            </div>
+                        `).join('') + `
+                        <div style="margin-top: 12px; padding: 12px; background: linear-gradient(135deg, #1a1a2e 0%, rgba(157, 78, 221, 0.04) 100%); border-radius: 6px; border-left: 4px solid #00f5ff;">
+                            <strong style="color: #f1f1f1;">💰 Total Potential Savings This Week: ₹${response.total_potential_savings.toFixed(2)}</strong>
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = '<p class="text-center text-muted">No missed savings opportunities detected. Keep up the good work!</p>';
+                }
+            } catch (e) {
+                console.error('Error loading missed savings:', e);
+            }
+        }
+        
+        async function generateInsights() {
+            try {
+                const stats = await API.get('/api/dashboard/stats');
+                const comparison = await API.get('/api/analytics/comparison');
+                const spendingInsights = await API.get('/api/insights/spending');
+                
+                const insights = [];
+                
+                if (comparison.change_percent > 20) {
+                    insights.push(`⚠️ Spending increased by ${comparison.change_percent.toFixed(1)}% this month`);
+                } else if (comparison.change_percent < -20) {
+                    insights.push(`✅ Great job! You reduced spending by ${Math.abs(comparison.change_percent).toFixed(1)}% this month`);
+                } else {
+                    insights.push(`📊 Spending is stable this month`);
+                }
+                
+                const totalIncome = stats.income;
+                const savings = totalIncome - stats.expenses;
+                if (savings > 0) {
+                    const savingsPercent = (savings / totalIncome * 100).toFixed(1);
+                    insights.push(`💚 You're saving ${savingsPercent}% of your income`);
+                }
+                
+                if (spendingInsights.insights) {
+                    insights.push(...spendingInsights.insights);
+                }
+                
+                const container = document.getElementById('insights');
+                container.innerHTML = insights
+                    .map(insight => `<div class="notifications">${insight}</div>`)
+                    .join('');
+            } catch (e) {
+                console.error('Error generating insights:', e);
+            }
+        }
+    </script>
+</body>
+</html>

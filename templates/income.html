@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Income - Finance Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <div class="navbar">
+        <div class="navbar-title">💰 Finance Manager</div>
+        <div class="navbar-buttons">
+            <a href="/dashboard" class="nav-btn">📊 Dashboard</a>
+            <a href="/expenses" class="nav-btn">💸 Expenses</a>
+            <a href="/income" class="nav-btn active">💰 Income</a>
+            <a href="/analytics" class="nav-btn">📈 Analytics</a>
+            <a href="/notifications" class="nav-btn">🔔 Notifications</a>
+            <a href="/goals" class="nav-btn">🎯 Goals</a>
+            <a href="/challenges" class="nav-btn">🎪 Challenges</a>
+            <a href="/groups" class="nav-btn">👥 Groups</a>
+            <a href="/security" class="nav-btn">🔒 Security</a>
+            <button onclick="handleLogout()" class="nav-btn">🚪 Logout</button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="container">
+        <div class="card">
+            <div class="card-title">💰 Manage Income</div>
+            
+            <form onsubmit="addIncome(event)">
+                <div class="form-group">
+                    <label for="income-amount">Amount (₹)</label>
+                    <input type="number" id="income-amount" step="0.01" required placeholder="Enter amount">
+                </div>
+                
+                <div class="form-group">
+                    <label for="income-source">Source</label>
+                    <select id="income-source" required>
+                        <option value="">Select a source</option>
+                        <option value="Salary">Salary</option>
+                        <option value="Bonus">Bonus</option>
+                        <option value="Freelance">Freelance</option>
+                        <option value="Investment">Investment</option>
+                        <option value="Gift">Gift</option>
+                        <option value="Refund">Refund</option>
+                        <option value="Interest">Interest</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="income-group">Group (Optional)</label>
+                    <select id="income-group">
+                        <option value="">Personal Income</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="income-date">Date</label>
+                    <input type="date" id="income-date" required>
+                </div>
+                
+                <button type="submit" class="btn btn-success btn-block">+ Add Income</button>
+            </form>
+        </div>
+        
+        <!-- List of Income -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <div class="card-title">All Income Records</div>
+                <button onclick="loadIncome()" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+            
+            <div id="income-list">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        // Set today's date by default
+        document.getElementById('income-date').valueAsDate = new Date();
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadIncome();
+            loadGroupsForFormDropdowns('income');
+        });
+    </script>
+</body>
+</html>

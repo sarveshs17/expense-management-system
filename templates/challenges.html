@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Challenges - Finance Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <div class="navbar">
+        <div class="navbar-title">💰 Finance Manager</div>
+        <div class="navbar-buttons">
+            <a href="/dashboard" class="nav-btn">📊 Dashboard</a>
+            <a href="/expenses" class="nav-btn">💸 Expenses</a>
+            <a href="/income" class="nav-btn">💰 Income</a>
+            <a href="/analytics" class="nav-btn">📈 Analytics</a>
+            <a href="/notifications" class="nav-btn">🔔 Notifications</a>
+            <a href="/goals" class="nav-btn">🎯 Goals</a>
+            <a href="/challenges" class="nav-btn active">🎪 Challenges</a>
+            <a href="/groups" class="nav-btn">👥 Groups</a>
+            <a href="/security" class="nav-btn">🔒 Security</a>
+            <button onclick="handleLogout()" class="nav-btn">🚪 Logout</button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="container">
+        <h1>🎪 Financial Challenges</h1>
+        <p class="text-muted">Accept challenges to improve your financial habits and earn points</p>
+        
+        <!-- Generate Challenges Button -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">Get Custom Challenges</div>
+            </div>
+            <p class="text-muted text-sm mb-3">Based on your spending patterns, we generate personalized challenges to help you save more.</p>
+            <button onclick="generateChallenges()" class="btn btn-primary">✨ Generate Challenges</button>
+        </div>
+        
+        <!-- Active Challenges -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <div class="card-title">Active Challenges</div>
+                <button onclick="loadChallenges()" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+            
+            <div id="active-challenges">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+        
+        <!-- Completed Challenges -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <div class="card-title">✅ Completed Challenges</div>
+            </div>
+            
+            <div id="completed-challenges">
+                <p class="text-center text-muted">No completed challenges yet</p>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            loadChallenges();
+        });
+        
+        async function loadChallenges() {
+            try {
+                const challenges = await API.get('/api/challenges');
+                
+                const activeContainer = document.getElementById('active-challenges');
+                const completedContainer = document.getElementById('completed-challenges');
+                
+                const activeChallenges = challenges.filter(c => c.status === 'active' && !c.completed);
+                const completedChallenges = challenges.filter(c => c.completed || c.status === 'completed');
+                
+                if (activeChallenges.length === 0) {
+                    activeContainer.innerHTML = '<p class="text-center text-muted">No active challenges. Generate one to start!</p>';
+                } else {
+                    activeContainer.innerHTML = activeChallenges.map(challenge => {
+                        const startDate = new Date(challenge.start_date);
+                        const endDate = new Date(challenge.end_date);
+                        const today = new Date();
+                        const daysRemaining = Math.ceil((endDate - today) / (1000 * 60 * 60 * 24));
+                        
+                        return `
+                            <div class="challenge-card active-challenge">
+                                <div class="challenge-header">
+                                    <div>
+                                        <h3>${challenge.challenge_name}</h3>
+                                        <p class="text-muted text-sm">${challenge.description || ''}</p>
+                                    </div>
+                                    <div class="challenge-badge">
+                                        <span class="badge-days">${Math.max(0, daysRemaining)} days left</span>
+                                    </div>
+                                </div>
+                                <div class="challenge-footer">
+                                    <small>Category: ${challenge.category} | Type: ${challenge.challenge_type}</small>
+                                    <button onclick="completeChallenge(${challenge.challenge_id})" class="btn btn-success btn-sm">✓ Complete</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                
+                if (completedChallenges.length === 0) {
+                    completedContainer.innerHTML = '<p class="text-center text-muted">No completed challenges yet</p>';
+                } else {
+                    completedContainer.innerHTML = completedChallenges.map(challenge => `
+                        <div class="challenge-card completed-challenge">
+                            <div class="challenge-header">
+                                <div>
+                                    <h3>✅ ${challenge.challenge_name}</h3>
+                                </div>
+                                <div style="font-weight: bold; color: #10b981;">🏆 +50 pts</div>
+                            </div>
+                            <div class="challenge-footer">
+                                <small>Completed on ${new Date(challenge.end_date).toLocaleDateString()}</small>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (e) {
+                showError('Failed to load challenges: ' + e.message);
+            }
+        }
+        
+        async function generateChallenges() {
+            try {
+                const result = await API.post('/api/challenges/generate', {});
+                
+                if (result.error) {
+                    showError(result.error);
+                } else {
+                    showSuccess(`Created ${result.challenges_created.length} challenge(s)!`);
+                    loadChallenges();
+                }
+            } catch (e) {
+                showError('Error generating challenges: ' + e.message);
+            }
+        }
+        
+        async function completeChallenge(challengeId) {
+            if (!confirm('Mark this challenge as completed? You will earn 50 points!')) {
+                return;
+            }
+            
+            try {
+                const result = await API.post(`/api/challenges/${challengeId}/complete`, {});
+                
+                if (result.error) {
+                    showError(result.error);
+                } else {
+                    showSuccess(result.message);
+                    loadChallenges();
+                }
+            } catch (e) {
+                showError('Error completing challenge: ' + e.message);
+            }
+        }
+    </script>
+    
+    <style>
+        .challenge-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e9ecef 100%);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .challenge-card.active-challenge {
+            border-left-color: #f59e0b;
+            background: linear-gradient(135deg, #1a1a2e 0%, rgba(157, 78, 221, 0.04) 100%);
+        }
+        
+        .challenge-card.completed-challenge {
+            border-left-color: #10b981;
+            background: linear-gradient(135deg, #1a1a2e 0%, rgba(16, 185, 129, 0.04) 100%);
+            opacity: 0.8;
+        }
+        
+        .challenge-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+        
+        .challenge-header h3 {
+            margin: 0;
+            color: #f1f1f1;
+            font-size: 1.1em;
+        }
+        
+        .challenge-badge {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        
+        .badge-days {
+            background: rgba(0, 0, 0, 0.1);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        
+        .challenge-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</body>
+</html>

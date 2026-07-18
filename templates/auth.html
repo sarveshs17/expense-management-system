@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance Manager - Login & Register</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-title">💰 Finance</div>
+            <div class="auth-subtitle">Smart Personal Finance Tracking</div>
+            
+            <div id="rfid-status-box" style="margin: 15px 0; padding: 10px; border-radius: 8px; background: #f8f9fa; border: 1px dashed #ccc; transition: 0.3s; text-align: center;">
+                <div id="rfid-icon" style="font-size: 20px;">📶</div>
+                <div id="rfid-text" style="font-size: 0.85rem; color: #666; font-weight: 500;">
+                    Ready to scan RFID...
+                </div>
+            </div>
+
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="login-form" id="btn-login">Login</button>
+                <button class="tab-btn" data-tab="register-form" id="btn-register">Register</button>
+            </div>
+            
+            <div id="login-form" class="tab-content active">
+                <form onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label for="login-username">Username</label>
+                        <input type="text" id="login-username" required placeholder="Enter your username">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" required placeholder="Enter your password">
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary btn-block">Login</button>
+                </form>
+            </div>
+            
+            <div id="register-form" class="tab-content">
+                <form onsubmit="handleRegister(event)">
+                    <div class="form-group">
+                        <label for="register-username">Username</label>
+                        <input type="text" id="register-username" required placeholder="Choose a username">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="register-password">Password</label>
+                        <input type="password" id="register-password" required placeholder="At least 6 characters">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="register-confirm">Confirm Password</label>
+                        <input type="password" id="register-confirm" required placeholder="Confirm your password">
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success btn-block">Create Account</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+
+    <script>
+        const statusBox = document.getElementById('rfid-status-box');
+        const statusText = document.getElementById('rfid-text');
+        const statusIcon = document.getElementById('rfid-icon');
+
+        // Start a timer to check for RFID scans every 1.5 seconds
+        const rfidAuthScanner = setInterval(async () => {
+            try {
+                // 1. Check if the ESP32 has sent a UID to the server
+                const response = await fetch('/api/rfid/check-login');
+                const data = await response.json();
+
+                // 2. If the status is 'success', a physical tag was detected
+                if (data.status === "success" && data.uid) {
+                    console.log("RFID Detected: " + data.uid);
+                    
+                    // Visual Feedback
+                    statusBox.style.background = "#e6fffa";
+                    statusBox.style.borderColor = "#38b2ac";
+                    statusText.innerText = "Processing Tag...";
+
+                    // 3. Call the Bridge in app.py to check the database
+                    const loginAttempt = await fetch('/api/rfid/auto-login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ uid: data.uid })
+                    });
+
+                    const result = await loginAttempt.json();
+
+                    if (result.success) {
+                        // CASE: Registered user - Log in
+                        clearInterval(rfidAuthScanner);
+                        statusText.innerText = result.message || "Login Successful!";
+                        statusIcon.innerText = "✅";
+                        window.location.href = "/dashboard";
+                    } 
+                    else if (result.status === "new_card_detected") {
+                        // CASE: New Card - Trigger Registration Discovery
+                        statusBox.style.background = "#fffaf0";
+                        statusBox.style.borderColor = "#ed8936";
+                        statusText.innerText = "Unknown Card Detected!";
+                        statusIcon.innerText = "❓";
+
+                        const username = prompt(`New Card Detected (${result.uid})\nEnter the username to link this card to:`);
+                        
+                        if (username) {
+                            const registerReq = await fetch('/api/rfid/register', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ uid: result.uid, name: username })
+                            });
+                            
+                            const regData = await registerReq.json();
+                            
+                            // --- UPDATED: Smart Alert avoids "undefined" ---
+                            alert(regData.message || "Card registered successfully! Please scan again to login.");
+                            
+                            location.reload(); // Refresh to finalize
+                        } else {
+                            // User cancelled prompt, reset hardware memory in backend
+                            await fetch('/api/rfid/reset', { method: 'POST' });
+                            location.reload();
+                        }
+                    } else {
+                        // CASE: General Error (Card exists but user doesn't)
+                        statusBox.style.background = "#fff5f5";
+                        statusBox.style.borderColor = "#feb2b2";
+                        statusText.innerText = "Error: " + (result.error || "Recognition failed");
+                        statusIcon.innerText = "❌";
+                        
+                        // Wait 2 seconds so the user can see the error, then reset
+                        setTimeout(async () => {
+                            await fetch('/api/rfid/reset', { method: 'POST' });
+                            location.reload();
+                        }, 2000);
+                    }
+                }
+            } catch (err) {
+                console.warn("RFID Scanner: Connection waiting...");
+            }
+        }, 1500);
+    </script>
+</body>
+</html>

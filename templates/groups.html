@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Groups - Finance Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <div class="navbar">
+        <div class="navbar-title">💰 Finance Manager</div>
+        <div class="navbar-buttons">
+            <a href="/dashboard" class="nav-btn">📊 Dashboard</a>
+            <a href="/expenses" class="nav-btn">💸 Expenses</a>
+            <a href="/income" class="nav-btn">💰 Income</a>
+            <a href="/analytics" class="nav-btn">📈 Analytics</a>
+            <a href="/notifications" class="nav-btn">🔔 Notifications</a>
+            <a href="/goals" class="nav-btn">🎯 Goals</a>
+            <a href="/challenges" class="nav-btn">🎪 Challenges</a>
+            <a href="/groups" class="nav-btn active">👥 Groups</a>
+            <a href="/security" class="nav-btn">🔒 Security</a>
+            <button onclick="handleLogout()" class="nav-btn">🚪 Logout</button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="container">
+        <h1>👥 Financial Groups & Collaboration</h1>
+        <p class="text-muted">Share finances with friends, family, or project teams</p>
+        
+        <!-- Create Group -->
+        <div class="card mt-3">
+            <div class="card-title">✨ Create a New Group</div>
+            
+            <form onsubmit="createGroup(event)">
+                <div class="form-group">
+                    <label for="group-name">Group Name</label>
+                    <input type="text" id="group-name" required placeholder="e.g., Roommates, Project Team, Family">
+                </div>
+                
+                <button type="submit" class="btn btn-success btn-block">Create Group</button>
+            </form>
+        </div>
+        
+        <!-- Join Group -->
+        <div class="card mt-3">
+            <div class="card-title">🔗 Join an Existing Group</div>
+            
+            <form onsubmit="joinGroup(event)">
+                <div class="form-group">
+                    <label for="group-code">Group Code</label>
+                    <input type="text" id="group-code" required placeholder="Enter the 8-character code">
+                </div>
+                
+                <button type="submit" class="btn btn-primary btn-block">Join Group</button>
+            </form>
+        </div>
+        
+        <!-- My Groups -->
+        <div class="card mt-3">
+            <div class="card-title">📋 My Groups</div>
+            <div id="my-groups" style="display: flex; flex-direction: column; gap: 12px;">
+                <p class="text-center text-muted">No groups yet</p>
+            </div>
+        </div>
+        
+        <!-- Group Details -->
+        <div class="card mt-3" id="group-details-card" style="display: none;">
+            <div class="card-title">👥 Group Details</div>
+            
+            <div id="group-details" style="display: flex; flex-direction: column; gap: 12px;"></div>
+            
+            <div class="card mt-2">
+                <div class="card-title">📊 Group Statistics</div>
+                <div class="grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Total Income</div>
+                        <div class="stat-value" id="group-income">₹0.00</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Total Expenses</div>
+                        <div class="stat-value text-danger" id="group-expenses">₹0.00</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-2">
+                <div class="card-title">📝 Shared Transactions</div>
+                <div id="group-transactions" style="max-height: 300px; overflow-y: auto;"></div>
+            </div>
+        </div>
+        
+        <!-- Info Section -->
+        <div class="card mt-3">
+            <div class="card-title">💡 About Groups</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; color: var(--subtle); font-size: 14px;">
+                <p>
+                    <strong>Create Groups:</strong> Set up a new financial group and share your group code with others. 
+                    You'll be the admin of groups you create.
+                </p>
+                <p>
+                    <strong>Join Groups:</strong> Ask your friends/family for their group code and join their groups.
+                </p>
+                <p>
+                    <strong>Shared Data:</strong> When you add expenses/income to a group, all members can see the shared 
+                    transactions and get combined group statistics.
+                </p>
+                <p>
+                    <strong>Privacy:</strong> You can have both personal and group expenses. Only mark expenses as "group" 
+                    when you want them shared.
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            loadGroups();
+        });
+        
+        async function loadGroups() {
+            try {
+                const response = await API.get('/api/groups');
+                
+                if (response.error) {
+                    showError('Failed to load groups: ' + response.error);
+                    loadGroupsUI([]);
+                    return;
+                }
+                
+                const groups = response.groups || [];
+                loadGroupsUI(groups);
+            } catch (e) {
+                console.error('Error loading groups:', e);
+                loadGroupsUI([]);
+                showError('Failed to load groups: ' + e.message);
+            }
+        }
+        
+        function loadGroupsUI(groups) {
+            const container = document.getElementById('my-groups');
+            
+            if (!groups || groups.length === 0) {
+                container.innerHTML = `
+                    <div class="notification low">
+                        <div class="notification-icon">📝</div>
+                        <div class="notification-content">
+                            <div class="notification-title">No Groups Yet</div>
+                            <div class="notification-message">Create or join a group to start collaborating on finances</div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = groups
+                .map(group => `
+                    <div class="group-card" style="padding: 16px; background: var(--panel); border-radius: 8px; cursor: pointer;" onclick="viewGroupData(${group.group_id})">
+                        <div style="display: flex; justify-content: space-between; align-items: start;">
+                            <div>
+                                <h3 style="margin: 0 0 8px 0; color: var(--accent);">${group.group_name}</h3>
+                                <p style="margin: 0; font-size: 12px; color: var(--subtle);">
+                                    Role: ${group.role === 'admin' ? '👑 Admin' : '👤 Member'}
+                                </p>
+                            </div>
+                            <button class="btn btn-small" onclick="event.stopPropagation(); viewGroupData(${group.group_id})">View</button>
+                        </div>
+                    </div>
+                `)
+                .join('');
+        }
+        
+        async function viewGroupData(groupId) {
+            try {
+                const response = await API.get(`/api/group/data?group_id=${groupId}`);
+                
+                if (response.error) {
+                    showError(response.error);
+                    return;
+                }
+                
+                // Show group details
+                document.getElementById('group-details-card').style.display = 'block';
+                
+                document.getElementById('group-income').textContent = formatCurrency(response.total_income);
+                document.getElementById('group-expenses').textContent = formatCurrency(response.total_expenses);
+                
+                // Get current user's role from the groups list
+                const groupsResponse = await API.get('/api/groups');
+                const currentUserRole = groupsResponse.groups.find(g => g.group_id === groupId)?.role || 'member';
+                
+                // Show members and group info with essential details
+                const detailsDiv = document.getElementById('group-details');
+                const deleteButtonHTML = currentUserRole === 'admin' ? `
+                    <button class="btn btn-danger" onclick="deleteGroupConfirm(${groupId})" style="margin-top: 12px;">
+                        🗑️ Delete Group
+                    </button>
+                ` : '';
+                
+                detailsDiv.innerHTML = `
+                    <div>
+                        <h3>${response.group_name}</h3>
+                        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
+                            <div style="padding: 8px; background: var(--subtle); border-radius: 4px; border-left: 3px solid var(--accent);">
+                                <small style="display: block; color: var(--subtle); margin-bottom: 4px;">GROUP CODE</small>
+                                <code style="color: var(--accent); font-weight: bold; font-size: 14px;">${response.group_code}</code>
+                                <button class="btn btn-tiny" style="margin-left: 8px;" onclick="copyGroupCode('${response.group_code}')">Copy</button>
+                            </div>
+                            <div>
+                                <small style="display: block; color: var(--subtle); margin-bottom: 4px;">CREATOR</small>
+                                <span>User ID: ${response.created_by}</span>
+                            </div>
+                            <div>
+                                <small style="display: block; color: var(--subtle); margin-bottom: 4px;">MEMBERS (${response.members.length})</small>
+                                <span>${response.members.map(m => m.role === 'admin' ? '👑' : '👤').join(' ')}</span>
+                            </div>
+                            <div>
+                                <small style="display: block; color: var(--subtle); margin-bottom: 4px;">YOUR ROLE</small>
+                                <span>${currentUserRole === 'admin' ? '👑 Admin' : '👤 Member'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    ${deleteButtonHTML}
+                `;
+                
+                // Show transactions
+                const transDiv = document.getElementById('group-transactions');
+                if (response.shared_transactions.length > 0) {
+                    transDiv.innerHTML = response.shared_transactions
+                        .map(t => `
+                            <div class="transaction-item">
+                                <div class="transaction-info">
+                                    <span class="transaction-type ${t.type}">${t.type.toUpperCase()}</span>
+                                    <div>${t.description}</div>
+                                    <small>${formatDate(t.date)}</small>
+                                </div>
+                                <div class="transaction-amount">${formatCurrency(t.amount)}</div>
+                            </div>
+                        `)
+                        .join('');
+                } else {
+                    transDiv.innerHTML = '<p class="text-center text-muted">No shared transactions yet</p>';
+                }
+            } catch (e) {
+                showError('Failed to load group data: ' + e.message);
+            }
+        }
+        
+        function copyGroupCode(code) {
+            navigator.clipboard.writeText(code);
+            showSuccess('Group code copied to clipboard!');
+        }
+        
+        async function deleteGroupConfirm(groupId) {
+            if (!confirm('Are you sure you want to delete this group? This action cannot be undone.')) {
+                return;
+            }
+            
+            try {
+                const result = await API.post('/api/group/delete', { group_id: groupId });
+                
+                if (result.error) {
+                    showError(result.error);
+                } else {
+                    showSuccess('Group deleted successfully');
+                    document.getElementById('group-details-card').style.display = 'none';
+                    loadGroups();
+                }
+            } catch (e) {
+                showError('Failed to delete group: ' + e.message);
+            }
+        }
+    </script>
+</body>
+</html>

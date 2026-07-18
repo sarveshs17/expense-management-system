@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Finance Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <div class="navbar">
+        <div class="navbar-title">💰 Finance Manager</div>
+        <div class="navbar-buttons">
+            <a href="/dashboard" class="nav-btn active">📊 Dashboard</a>
+            <a href="/expenses" class="nav-btn">💸 Expenses</a>
+            <a href="/income" class="nav-btn">💰 Income</a>
+            <a href="/analytics" class="nav-btn">📈 Analytics</a>
+            <a href="/notifications" class="nav-btn">🔔 Notifications</a>
+            <a href="/goals" class="nav-btn">🎯 Goals</a>
+            <a href="/challenges" class="nav-btn">🎪 Challenges</a>
+            <a href="/groups" class="nav-btn">👥 Groups</a>
+            <a href="/security" class="nav-btn">🔒 Security</a>
+            <button onclick="handleLogout()" class="nav-btn">🚪 Logout</button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="container">
+        <h1>💰 Personal Finance Dashboard</h1>
+        <p class="text-muted">Welcome back! Here's your financial overview.</p>
+        
+        <!-- Gamification Stats -->
+        <div id="gamification-section" style="display: flex; gap: 12px; margin-top: 12px; margin-bottom: 12px;">
+            <div class="stat-card" style="flex: 1;">
+                <div class="stat-label">⭐ Points</div>
+                <div class="stat-value" id="gamification-points">0</div>
+            </div>
+            <div class="stat-card" style="flex: 1;">
+                <div class="stat-label">🔥 Streak</div>
+                <div class="stat-value" id="gamification-streak">0</div>
+            </div>
+            <div class="stat-card" style="flex: 1;">
+                <div class="stat-label">🏆 Level</div>
+                <div class="stat-value" id="gamification-level">1</div>
+            </div>
+        </div>
+        
+        <!-- Stats Grid -->
+        <div class="grid mt-3">
+            <div class="stat-card">
+                <div class="stat-label">💵 Total Income</div>
+                <div class="stat-value" id="income-value">₹0.00</div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-label">💸 Total Expenses</div>
+                <div class="stat-value text-danger" id="expenses-value">₹0.00</div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-label">💚 Net Balance</div>
+                <div class="stat-value text-success" id="balance-value">₹0.00</div>
+            </div>
+            
+            <div class="stat-card" id="health-score-card">
+                <div class="stat-label">📊 Health Score</div>
+                <div class="stat-value" id="health-score-value">--</div>
+            </div>
+        </div>
+        
+        <!-- Health Score Section -->
+        <div class="card mt-3">
+            <div class="card-title">💪 Financial Health</div>
+            <div id="health-score-details" style="display: flex; flex-direction: column; gap: 12px;"></div>
+        </div>
+        
+        <!-- Insights Section -->
+        <div class="card mt-3">
+            <div class="card-title">💡 Insights</div>
+            <div id="insights-section" style="display: flex; flex-direction: column; gap: 12px;">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+        
+        <!-- Yearly Prediction -->
+        <div class="card mt-3">
+            <div class="card-title">📊 Yearly Projection</div>
+            <div id="yearly-projection" style="display: flex; flex-direction: column; gap: 12px;">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="card mt-3">
+            <div class="card-title">Quick Actions</div>
+            <div class="grid">
+                <a href="/expenses" class="btn btn-primary">Add Expense</a>
+                <a href="/income" class="btn btn-success">Add Income</a>
+                <a href="/analytics" class="btn btn-secondary">View Analytics</a>
+                <a href="/goals" class="btn btn-info">📊 Goals</a>
+            </div>
+        </div>
+        
+        <!-- Recent Transactions -->
+        <div class="card mt-3">
+            <div class="card-title">📋 Recent Transactions</div>
+            <div id="recent-transactions">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDashboardStats();
+            loadHealthScore();
+            loadGamificationStats();
+            loadSpendingInsights();
+            loadYearlyProjection();
+        });
+        
+        async function loadGamificationStats() {
+            try {
+                const response = await API.get('/api/gamification/stats');
+                document.getElementById('gamification-points').textContent = response.points;
+                document.getElementById('gamification-streak').textContent = response.current_streak;
+                document.getElementById('gamification-level').textContent = response.level;
+            } catch (e) {
+                console.error('Error loading gamification stats:', e);
+            }
+        }
+        
+        async function loadSpendingInsights() {
+            try {
+                const response = await API.get('/api/insights/spending');
+                const container = document.getElementById('insights-section');
+                
+                if (response.insights && response.insights.length > 0) {
+                    container.innerHTML = response.insights
+                        .map(insight => `<div class="notifications">${insight}</div>`)
+                        .join('');
+                } else {
+                    container.innerHTML = '<p class="text-center text-muted">No insights available yet</p>';
+                }
+            } catch (e) {
+                console.error('Error loading insights:', e);
+            }
+        }
+        
+        async function loadYearlyProjection() {
+            try {
+                const response = await API.get('/api/analytics/yearly_prediction');
+                const container = document.getElementById('yearly-projection');
+                
+                container.innerHTML = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                        <div style="background: linear-gradient(135deg, #1a1a2e 0%, rgba(157, 78, 221, 0.04) 100%); padding: 12px; border-radius: 6px; border-left: 4px solid #ef4444;">
+                            <small style="color: #b0b0c3;">Projected Yearly Expense</small>
+                            <div style="font-size: 1.5em; font-weight: bold; color: #ef4444;">₹${response.projected_yearly_expense.toFixed(2)}</div>
+                        </div>
+                        <div style="background: linear-gradient(135deg, #1a1a2e 0%, rgba(157, 78, 221, 0.04) 100%); padding: 12px; border-radius: 6px; border-left: 4px solid #10b981;">
+                            <small style="color: #b0b0c3;">Projected Yearly Savings</small>
+                            <div style="font-size: 1.5em; font-weight: bold; color: #10b981;">₹${response.projected_savings.toFixed(2)}</div>
+                        </div>
+                    </div>
+                    <small style="color: #b0b0c3;">Average Monthly Expense: ₹${response.average_monthly.toFixed(2)} (based on ${response.data_points} months)</small>
+                `;
+            } catch (e) {
+                console.error('Error loading yearly projection:', e);
+            }
+        }
+        
+        async function loadHealthScore() {
+            try {
+                const response = await API.get('/api/dashboard/health-score');
+                const score = response.score;
+                
+                document.getElementById('health-score-value').textContent = score;
+                
+                const card = document.getElementById('health-score-card');
+                card.style.borderLeft = `4px solid ${response.color}`;
+                
+                const details = document.getElementById('health-score-details');
+                details.innerHTML = `
+                    <div class="health-score-container">
+                        <div class="health-score-circle" style="background: linear-gradient(135deg, ${response.color}33 0%, ${response.color}11 100%);">
+                            <span>${score}</span>
+                        </div>
+                        <div class="health-score-text">
+                            <div class="health-score-value" style="color: ${response.color};">${response.status}</div>
+                            <p>${response.message}</p>
+                        </div>
+                    </div>
+                `;
+            } catch (e) {
+                console.error('Failed to load health score:', e);
+            }
+        }
+    </script>
+</body>
+</html>
+        <!-- Recent Transactions -->
+        <div class="card mt-3">
+            <div class="card-title">📋 Recent Transactions</div>
+            <div id="recent-transactions">
+                <p class="text-center text-muted">Loading...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDashboardStats();
+            loadHealthScore();
+        });
+        
+        async function loadHealthScore() {
+            try {
+                const response = await API.get('/api/dashboard/health-score');
+                const score = response.score;
+                
+                document.getElementById('health-score-value').textContent = score;
+                
+                const card = document.getElementById('health-score-card');
+                card.style.borderLeft = `4px solid ${response.color}`;
+                
+                const details = document.getElementById('health-score-details');
+                details.innerHTML = `
+                    <div class="health-score-container">
+                        <div class="health-score-circle" style="background: linear-gradient(135deg, ${response.color}33 0%, ${response.color}11 100%);">
+                            <span>${score}</span>
+                        </div>
+                        <div class="health-score-text">
+                            <div class="health-score-value" style="color: ${response.color};">${response.status}</div>
+                            <p>${response.message}</p>
+                        </div>
+                    </div>
+                `;
+            } catch (e) {
+                console.error('Failed to load health score:', e);
+            }
+        }
+    </script>
+</body>
+</html>

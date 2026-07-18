@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Savings Goals - Finance Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .goal-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            color: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .goal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .goal-name {
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+        .goal-status {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+            background-color: rgba(0,0,0,0.2);
+        }
+        .goal-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+            font-size: 0.95em;
+        }
+        .progress-container {
+            margin: 15px 0;
+        }
+        .progress-bar {
+            background-color: rgba(255,255,255,0.3);
+            height: 8px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 8px 0;
+        }
+        .progress-fill {
+            background-color: #4ade80;
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+        .goal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .goal-actions button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        .btn-delete {
+            background-color: #ef4444;
+            color: white;
+        }
+        .btn-delete:hover {
+            background-color: #dc2626;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <div class="navbar">
+        <div class="navbar-title">💰 Finance Manager</div>
+        <div class="navbar-buttons">
+            <a href="/dashboard" class="nav-btn">📊 Dashboard</a>
+            <a href="/expenses" class="nav-btn">💸 Expenses</a>
+            <a href="/income" class="nav-btn">💰 Income</a>
+            <a href="/analytics" class="nav-btn">📈 Analytics</a>
+            <a href="/notifications" class="nav-btn">🔔 Notifications</a>
+            <a href="/goals" class="nav-btn active">🎯 Goals</a>
+            <a href="/challenges" class="nav-btn">🎪 Challenges</a>
+            <a href="/groups" class="nav-btn">👥 Groups</a>
+            <a href="/security" class="nav-btn">🔒 Security</a>
+            <button onclick="handleLogout()" class="nav-btn">🚪 Logout</button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="container">
+        <h1>🎯 Savings Goals</h1>
+        <p class="text-muted">Set and track your savings goals. Link expenses to goals to track progress.</p>
+        
+        <!-- Create Goal Form -->
+        <div class="card">
+            <div class="card-title">➕ Create New Goal</div>
+            
+            <form onsubmit="createNewGoal(event)">
+                <div class="form-group">
+                    <label for="goal-name">Goal Name</label>
+                    <input type="text" id="goal-name" required placeholder="e.g., Emergency Fund, Vacation, Home Down Payment">
+                </div>
+                
+                <div class="form-group">
+                    <label for="goal-target">Target Amount (₹)</label>
+                    <input type="number" id="goal-target" step="100" min="0" required placeholder="How much do you want to save?">
+                </div>
+                
+                <div class="form-group">
+                    <label for="goal-deadline">Target Deadline (Optional)</label>
+                    <input type="date" id="goal-deadline">
+                </div>
+                
+                <button type="submit" class="btn btn-success btn-block">💾 Create Goal</button>
+            </form>
+        </div>
+        
+        <!-- Goals List -->
+        <div class="card mt-3">
+            <div class="card-title">Your Active Goals</div>
+            <div id="goals-container" style="margin-top: 20px;">
+                <p class="text-center text-muted">Loading your goals...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script>
+        async function loadAllGoals() {
+            try {
+                const response = await API.get('/api/goals');
+                const goals = Array.isArray(response) ? response : [];
+                const container = document.getElementById('goals-container');
+                
+                if (goals.length === 0) {
+                    container.innerHTML = '<p class="text-center text-muted">No goals created yet. Create one above to start tracking your savings!</p>';
+                    return;
+                }
+                
+                container.innerHTML = goals.map(goal => {
+                    const progress = Math.min(goal.progress_percent || 0, 100);
+                    const statusColor = progress >= 100 ? '#10b981' :
+                                       progress >= 80 ? '#f59e0b' : '#3b82f6';
+                    
+                    return `
+                        <div class="goal-card">
+                            <div class="goal-header">
+                                <div class="goal-name">${goal.goal_name}</div>
+                                <div class="goal-status">${goal.status}</div>
+                            </div>
+                            
+                            <div class="goal-info">
+                                <div>
+                                    <strong>Saved:</strong><br>
+                                    ₹${(goal.current_saved || 0).toFixed(2)}
+                                </div>
+                                <div>
+                                    <strong>Target:</strong><br>
+                                    ₹${(goal.target_amount || 0).toFixed(2)}
+                                </div>
+                                <div>
+                                    <strong>Progress:</strong><br>
+                                    ${progress.toFixed(1)}%
+                                </div>
+                                ${goal.deadline ? `<div><strong>Deadline:</strong><br>${new Date(goal.deadline).toLocaleDateString()}</div>` : '<div></div>'}
+                            </div>
+                            
+                            <div class="progress-container">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: ${progress}%; background-color: ${statusColor};"></div>
+                                </div>
+                                <div style="text-align: center; font-size: 0.9em;">
+                                    Remaining: ₹${Math.max(0, (goal.target_amount || 0) - (goal.current_saved || 0)).toFixed(2)}
+                                </div>
+                            </div>
+                            
+                            <div style="font-size: 0.85em; margin-top: 10px; opacity: 0.9;">
+                                💡 Link expenses to this goal in the Expenses tab to track progress
+                            </div>
+                            
+                            <div class="goal-actions">
+                                <button class="btn-delete" onclick="deleteGoal(${goal.goal_id})">🗑️ Delete Goal</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                
+                // Add helpful info
+                container.innerHTML += `
+                    <div class="card mt-3" style="background: linear-gradient(135deg, #1a1a2e 0%, rgba(157, 78, 221, 0.04) 100%); border-left: 4px solid #667eea;">
+                        <h4 style="color: #f1f1f1; margin: 0 0 12px 0;">📌 How to Use Goals</h4>
+                        <ol style="margin: 10px 0; padding-left: 20px; color: #b0b0c3;">
+                            <li style="margin-bottom: 8px;"><strong style="color: #f1f1f1;">Create a goal</strong> with your target amount and optional deadline</li>
+                            <li style="margin-bottom: 8px;"><strong style="color: #f1f1f1;">Go to Expenses</strong> and select a goal when adding an expense</li>
+                            <li style="margin-bottom: 8px;"><strong style="color: #f1f1f1;">Watch progress</strong> as your expenses linked to the goal accumulate</li>
+                            <li><strong style="color: #f1f1f1;">Reach your target</strong> - the progress bar will hit 100%!</li>
+                        </ol>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Error loading goals:', error);
+                document.getElementById('goals-container').innerHTML = 
+                    '<p class="text-center text-error">❌ Error loading goals: ' + error.message + '</p>';
+            }
+        }
+        
+        async function createNewGoal(e) {
+            e.preventDefault();
+            
+            const goal_name = document.getElementById('goal-name').value.trim();
+            const target_amount = parseFloat(document.getElementById('goal-target').value);
+            const deadline = document.getElementById('goal-deadline').value || null;
+            
+            if (!goal_name) {
+                showError('Please enter a goal name');
+                return;
+            }
+            
+            if (isNaN(target_amount) || target_amount <= 0) {
+                showError('Please enter a valid target amount');
+                return;
+            }
+            
+            try {
+                const result = await API.post('/api/goals', {
+                    goal_name: goal_name,
+                    target_amount: target_amount,
+                    deadline: deadline
+                });
+                
+                showSuccess('✅ Goal created successfully!');
+                e.target.reset();
+                loadAllGoals();
+            } catch (error) {
+                showError('Failed to create goal: ' + error.message);
+            }
+        }
+        
+        async function deleteGoal(goalId) {
+            if (!confirm('⚠️ Delete this goal and all linked expenses?\n\n(Expenses will remain in your expense history but won\'t count toward this goal.)')) {
+                return;
+            }
+            
+            try {
+                await API.delete(`/api/goals/${goalId}`);
+                showSuccess('✅ Goal deleted');
+                loadAllGoals();
+            } catch (error) {
+                showError('❌ Failed to delete goal: ' + error.message);
+            }
+        }
+        
+        // Load goals when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set minimum date to today
+            if (document.getElementById('goal-deadline')) {
+                const today = new Date().toISOString().split('T')[0];
+                document.getElementById('goal-deadline').min = today;
+            }
+            
+            loadAllGoals();
+        });
+        
+        // Auto-refresh goals every 5 seconds
+        setInterval(loadAllGoals, 5000);
+    </script>
+</body>
+</html>
